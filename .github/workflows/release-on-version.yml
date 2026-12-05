@@ -33,7 +33,7 @@ jobs:
       found: ${{ steps.version.outputs.found }}
       version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Read VERSION and check it
         id: version
@@ -72,8 +72,8 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: pip install -r requirements-dev.txt
@@ -94,8 +94,8 @@ jobs:
     env:
       V: ${{ needs.prepare.outputs.version }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: pip install -r requirements-dev.txt
@@ -193,7 +193,7 @@ jobs:
           chmod +x appimagetool-x86_64.AppImage
           ARCH=x86_64 ./appimagetool-x86_64.AppImage --appimage-extract-and-run AppDir "TilePrint-v$V-linux-x86_64.AppImage"
 
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: TilePrint-${{ matrix.name }}
           path: |
@@ -210,8 +210,8 @@ jobs:
     timeout-minutes: 45
     continue-on-error: true        # an Android problem must never block the desktop release
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-java@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
@@ -219,7 +219,7 @@ jobs:
         run: |
           SDKM="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -n1)"
           yes | "$SDKM" --licenses > /dev/null || true
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "8.10.2"
       - name: Engine tests (the Kotlin engine must match the desktop one)
@@ -247,7 +247,7 @@ jobs:
           V="$(tr -d ' \r\n' < VERSION)"
           cp android/app/build/outputs/apk/release/app-release.apk "TilePrint-v$V-android.apk"
           ls -la TilePrint-v*-android.apk
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: TilePrint-android
           path: TilePrint-v*-android.apk
@@ -265,9 +265,9 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       FORCE: ${{ inputs.force }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: TilePrint-*
           path: dist
