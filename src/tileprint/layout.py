@@ -80,6 +80,60 @@ def row_letters(n: int) -> str:
 
 
 # --------------------------------------------------------------------------- #
+# sheet edges
+# --------------------------------------------------------------------------- #
+SIDES = ("top", "right", "bottom", "left")          # canonical order (clockwise from the top)
+HOST_PRIORITY = ("top", "bottom", "left", "right")  # which edge carries the arrow / page-number band
+
+
+def normalize_sides(sides: Optional[Sequence[str]]) -> tuple:
+    """Canonical tuple of the info edges. None -> all four (the classic layout)."""
+    if sides is None:
+        return SIDES
+    wanted = set(sides)
+    return tuple(s for s in SIDES if s in wanted)
+
+
+def host_side(sides: Optional[Sequence[str]]) -> Optional[str]:
+    """The edge that carries the arrow band (page number + neighbour arrows), or None without info edges."""
+    have = set(normalize_sides(sides))
+    for s in HOST_PRIORITY:
+        if s in have:
+            return s
+    return None
+
+
+def edge_insets(margin: float, header: float, sides: Optional[Sequence[str]] = None) -> tuple:
+    """(left, bottom, right, top) distance between the paper edge and the printable frame, page space.
+
+    An *info edge* reserves `margin` (crop marks, overlap ticks, footer live there). The edge that hosts
+    the arrow band reserves `header` more. An edge that is not an info edge reserves nothing, so the
+    printable frame reaches the paper edge there.
+    """
+    have = set(normalize_sides(sides))
+    host = host_side(sides)
+
+    def inset(side: str) -> float:
+        if side not in have:
+            return 0.0
+        return margin + (header if side == host else 0.0)
+
+    return (inset("left"), inset("bottom"), inset("right"), inset("top"))
+
+
+def frame_size(paper_w: float, paper_h: float, margin: float, header: float,
+               sides: Optional[Sequence[str]] = None) -> tuple:
+    """(width, height) of the printable frame. Same arithmetic order as the classic layout (margins first, then the band)."""
+    have = set(normalize_sides(sides))
+    host = host_side(sides)
+    mw = (margin if "left" in have else 0.0) + (margin if "right" in have else 0.0)
+    mh = (margin if "bottom" in have else 0.0) + (margin if "top" in have else 0.0)
+    bw = header if host in ("left", "right") else 0.0
+    bh = header if host in ("top", "bottom") else 0.0
+    return (paper_w - mw - bw, paper_h - mh - bh)
+
+
+# --------------------------------------------------------------------------- #
 # tile layout
 # --------------------------------------------------------------------------- #
 @dataclass(frozen=True)
@@ -172,6 +226,7 @@ class TileLayout:
     margin: float
     header: float
     overlap: float
+    sides: tuple = SIDES                        # info edges (see edge_insets)
     xs: list = field(default_factory=list)
     ys: list = field(default_factory=list)
     ws: list = field(default_factory=list)      # printed width of each column
@@ -179,18 +234,28 @@ class TileLayout:
 
     # ---- frame (page space, y up) -------------------------------------- #
     @property
+    def insets(self) -> tuple:
+        """(left, bottom, right, top) between paper edge and printable frame."""
+        return edge_insets(self.margin, self.header, self.sides)
+
+    @property
+    def host(self) -> Optional[str]:
+        """Edge that carries the arrow band, or None."""
+        return host_side(self.sides)
+
+    @property
     def frame(self) -> tuple[float, float, float, float]:
         """(x0, y0, x1, y1) of the thin frame on the page."""
-        return (self.margin, self.margin,
-                self.paper_w - self.margin, self.paper_h - self.margin - self.header)
+        l, b, r, t = self.insets
+        return (l, b, self.paper_w - r, self.paper_h - t)
 
     @property
     def frame_w(self) -> float:
-        return self.paper_w - 2 * self.margin
+        return frame_size(self.paper_w, self.paper_h, self.margin, self.header, self.sides)[0]
 
     @property
     def frame_h(self) -> float:
-        return self.paper_h - 2 * self.margin - self.header
+        return frame_size(self.paper_w, self.paper_h, self.margin, self.header, self.sides)[1]
 
     @property
     def cols(self) -> int:
@@ -236,8 +301,9 @@ def build_layout(poster_w: float, poster_h: float, paper_w: float, paper_h: floa
                  margin: float, header: float, overlap: float,
                  ink_x: Optional[Sequence[float]] = None,
                  ink_y: Optional[Sequence[float]] = None,
-                 ink_res: float = 1.0, smart_slack: float = 0.0) -> TileLayout:
-    lay = TileLayout(poster_w, poster_h, paper_w, paper_h, margin, header, overlap)
+                 ink_res: float = 1.0, smart_slack: float = 0.0,
+                 sides: Optional[Sequence[str]] = None) -> TileLayout:
+    lay = TileLayout(poster_w, poster_h, paper_w, paper_h, margin, header, overlap, normalize_sides(sides))
     if lay.frame_w <= overlap + EPS or lay.frame_h <= overlap + EPS:
         raise ValueError("margins/header/overlap leave no printable area")
     lay.xs = axis_starts(poster_w, lay.frame_w, overlap, ink_x, ink_res, smart_slack)
@@ -248,15 +314,16 @@ def build_layout(poster_w: float, poster_h: float, paper_w: float, paper_h: floa
 
 
 def best_orientation(poster_w: float, poster_h: float, paper_w: float, paper_h: float,
-                     margin: float, header: float, overlap: float) -> bool:
+                     margin: float, header: float, overlap: float,
+                     sides: Optional[Sequence[str]] = None) -> bool:
     """True if landscape needs fewer sheets than portrait (ties -> less waste -> portrait)."""
     def count(pw: float, ph: float) -> tuple[int, float]:
-        fw, fh = pw - 2 * margin, ph - 2 * margin - header
+        fw, fh = frame_size(pw, ph, margin, header, sides)
         if fw <= overlap + EPS or fh <= overlap + EPS:
             return (10 ** 9, 0.0)
         n = len(axis_starts(poster_w, fw, overlap)) * len(axis_starts(poster_h, fh, overlap))
         return (n, n * fw * fh - poster_w * poster_h)
 
     p = count(min(paper_w, paper_h), max(paper_w, paper_h))
-    l = count(max(paper_w, paper_h), min(paper_w, paper_h))
-    return l < p
+    ld = count(max(paper_w, paper_h), min(paper_w, paper_h))
+    return ld < p

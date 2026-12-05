@@ -20,6 +20,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MultiChoiceSegmentedButtonRow
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
@@ -41,6 +42,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.tileprint.core.SIDES
 
 @Composable
 fun SectionCard(title: String, icon: ImageVector, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
@@ -71,6 +73,25 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
             SegmentedButton(
                 selected = value == selected,
                 onClick = { onSelect(value) },
+                shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                icon = {},
+            ) { Text(label, fontSize = 12.5.sp, maxLines = 1) }
+        }
+    }
+}
+
+/** Several choices at once: which sheet edges may carry information. [options] = (edge, label) in display order. */
+@Composable
+fun EdgePicker(options: List<Pair<String, String>>, selected: List<String>, onChange: (List<String>) -> Unit,
+               modifier: Modifier = Modifier) {
+    MultiChoiceSegmentedButtonRow(modifier.fillMaxWidth()) {
+        options.forEachIndexed { index, (side, label) ->
+            SegmentedButton(
+                checked = side in selected,
+                onCheckedChange = { on ->
+                    val next = if (on) selected + side else selected - side
+                    onChange(SIDES.filter { it in next })
+                },
                 shape = SegmentedButtonDefaults.itemShape(index, options.size),
                 icon = {},
             ) { Text(label, fontSize = 12.5.sp, maxLines = 1) }

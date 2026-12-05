@@ -248,3 +248,22 @@ aside { transition: opacity .2s; }
 .chip b, .chip bdi { unicode-bidi: isolate; }
 .chip { direction: ltr; }
 :root[dir="rtl"] .srcbox .mt { direction: ltr; text-align: right; }
+
+/* ===== Sheet edges picker (which edges may carry information) ============================ */
+.edges { position: relative; width: 150px; height: 190px; margin: 4px auto 2px; border-radius: 10px; direction: ltr;
+  background: var(--surface-2); border: 1px solid var(--border-strong); box-shadow: var(--shadow-1); }
+.edges button { position: absolute; display: grid; place-items: center; border: 1px dashed var(--border-strong); background: var(--surface);
+  color: var(--muted); border-radius: 6px; padding: 0; font-size: 11px; font-weight: 600; line-height: 1; transition: background .12s, color .12s, border-color .12s; }
+.edges button:hover { color: var(--text); border-color: var(--muted); }
+.edges button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); }
+.edges button[data-side="top"], .edges button[data-side="bottom"] { left: 30px; right: 30px; height: 24px; }
+.edges button[data-side="top"] { top: 5px; } .edges button[data-side="bottom"] { bottom: 5px; }
+.edges button[data-side="left"], .edges button[data-side="right"] { top: 34px; bottom: 34px; width: 24px; }
+.edges button[data-side="left"] { left: 5px; } .edges button[data-side="right"] { right: 5px; }
+.edges button[data-side="left"] span { writing-mode: vertical-rl; transform: rotate(180deg); }
+.edges button[data-side="right"] span { writing-mode: vertical-rl; }
+.edges .mid { position: absolute; inset: 34px 30px; display: grid; place-content: center; gap: 2px; text-align: center; padding: 4px;
+  background: repeating-linear-gradient(135deg, transparent 0 6px, var(--surface-3) 6px 7px); border: 1px solid var(--border);
+  border-radius: 4px; font-size: 10.5px; color: var(--muted); }
+.edges .mid b { color: var(--text); font-size: 11.5px; font-weight: 650; direction: ltr; white-space: nowrap; }
+#edgeNote { display: grid; gap: 8px; }

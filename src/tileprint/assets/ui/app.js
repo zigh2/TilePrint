@@ -17,6 +17,13 @@ en: {
   keepRatio: 'Keep source proportions', scaling: 'Scaling', resetPos: 'Reset position',
   secPaper: 'Printer paper', paper: 'Paper', margin: 'Margin', header: 'Arrow band', overlap: 'Overlap',
   numbering: 'Page numbering', secOpts: 'Sheet details',
+  edges: 'Info edges', edgesD: 'Edges that may carry the arrows, page number, marks and footer. An unchecked edge keeps no margin, so more of the poster fits on each sheet.',
+  edgeTop: 'Top', edgeRight: 'Right', edgeBottom: 'Bottom', edgeLeft: 'Left', printableArea: 'Printable area',
+  marginSize: 'Margin size', o_margin_none: 'None', o_margin_narrow: 'Narrow', o_margin_standard: 'Standard', o_margin_wide: 'Wide',
+  edgeBare: 'Edges with less than about 4 mm of margin print right up to the paper edge. Most printers leave a 3–5 mm strip blank there unless borderless printing is on, so a thin strip of the poster may be missing along those edges.',
+  noEdges: 'No info edge is selected: sheets get no arrows or page numbers, so they are harder to put together.',
+  footerNeedsBottom: 'Needs the bottom edge and a margin of at least 5 mm',
+  ticksNeedRoom: 'Needs an overlap above 0 and a margin of at least 3 mm on the bottom, left or right edge',
   overlapHint0: 'Overlap 0: cut each sheet on its frame line and glue the sheets edge to edge. Nothing is repeated.',
   overlapHintN: 'Each sheet repeats this much of its neighbour, so you can overlap and glue. Use 0 to cut on the frame and glue edge to edge.',
   smartCut: 'Smart cut', smartCutD: 'Moves sheet edges onto empty space so content is not sliced',
@@ -64,6 +71,13 @@ ar: {
   keepRatio: 'إبقاء نسبة المصدر', scaling: 'التحجيم', resetPos: 'إعادة الموضع',
   secPaper: 'ورق الطباعة', paper: 'الورق', margin: 'الهامش', header: 'شريط الأسهم', overlap: 'التداخل',
   numbering: 'ترقيم الصفحات', secOpts: 'تفاصيل الأوراق',
+  edges: 'أطراف المعلومات', edgesD: 'الأطراف التي يمكن أن تحمل الأسهم ورقم الصفحة والعلامات والتذييل. الطرف غير المحدد لا يحتفظ بأي هامش، فيتسع جزء أكبر من الملصق في كل ورقة.',
+  edgeTop: 'أعلى', edgeRight: 'يمين', edgeBottom: 'أسفل', edgeLeft: 'يسار', printableArea: 'مساحة الطباعة',
+  marginSize: 'حجم الهامش', o_margin_none: 'بلا', o_margin_narrow: 'ضيق', o_margin_standard: 'عادي', o_margin_wide: 'واسع',
+  edgeBare: 'الأطراف التي يقل هامشها عن نحو 4 مم تُطبع حتى حافة الورقة. معظم الطابعات تترك شريطاً من 3 إلى 5 مم فارغاً هناك ما لم تُفعَّل الطباعة بلا حدود، فقد ينقص شريط رفيع من الملصق على امتداد تلك الأطراف.',
+  noEdges: 'لم يُحدَّد أي طرف للمعلومات: لن تحمل الأوراق أسهماً ولا أرقام صفحات، فيصعب تركيبها.',
+  footerNeedsBottom: 'يحتاج الطرف السفلي وهامشاً لا يقل عن 5 مم',
+  ticksNeedRoom: 'يحتاج تداخلاً أكبر من صفر وهامشاً لا يقل عن 3 مم على الطرف السفلي أو الأيمن أو الأيسر',
   overlapHint0: 'التداخل 0: قصّ كل ورقة على خط إطارها وألصق الأوراق جنباً إلى جنب. لا يتكرر أي جزء من الصورة.',
   overlapHintN: 'كل ورقة تكرر هذا المقدار من جارتها لتتداخل وتُلصق. استخدم 0 للقص على الإطار واللصق جنباً إلى جنب.',
   smartCut: 'قص ذكي', smartCutD: 'ينقل حواف الأوراق إلى مساحات فارغة حتى لا يُقطع المحتوى',
@@ -104,6 +118,8 @@ ar: {
 const SEGS = { unit: ['mm', 'cm', 'in'], poster_orient: ['auto', 'portrait', 'landscape'], paper_orient: ['auto', 'portrait', 'landscape'],
                scale_mode: ['fit', 'fill', 'stretch'], numbering: ['seq', 'rc'] };
 const PT = { mm: 72 / 25.4, cm: 72 / 2.54, in: 72 };
+const SIDES = ['top', 'right', 'bottom', 'left'];
+const MARGIN_PRESETS = [['none', 0], ['narrow', 4], ['standard', 10], ['wide', 20]];   // key, mm
 const DEC = { mm: 1, cm: 2, in: 2 };
 const STEP = { mm: 1, cm: 0.1, in: 0.05 };
 
@@ -181,7 +197,7 @@ function applyLang(l, notify) {
   $$('[data-i18n-title]').forEach(el => { el.title = t(el.dataset.i18nTitle); });
   $('#langLabel').textContent = lang === 'ar' ? 'English' : 'العربية';
   $('#footerText').placeholder = t('footerPlaceholder');
-  buildSegs(); buildSelects();
+  buildSegs(); buildSelects(); buildMarginSeg();
   if (S) { syncUI(); }
   if (notify) call('update', { language: lang });
 }
@@ -196,6 +212,15 @@ function buildSegs() {
       b.onclick = () => patch({ [key]: v });
       seg.appendChild(b);
     });
+  });
+}
+function buildMarginSeg() {
+  const seg = $('#marginSeg'); if (!seg) return; seg.innerHTML = '';
+  MARGIN_PRESETS.forEach(([key, mm]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.mm = mm;
+    b.textContent = t('o_margin_' + key); b.setAttribute('aria-pressed', 'false');
+    b.onclick = () => patch({ margin: mm * PT.mm });
+    seg.appendChild(b);
   });
 }
 function buildSelects() {
@@ -233,6 +258,12 @@ function wireControls() {
   $('#preset').onchange = e => patch({ poster_preset: e.target.value });
   $('#paper').onchange = e => patch({ paper: e.target.value });
   $('#lock').onclick = () => patch({ lock_aspect: !S.settings.lock_aspect });
+  $$('#edges button[data-side]').forEach(b => b.onclick = () => {
+    if (!S) return;
+    const cur = new Set(S.settings.info_sides || SIDES);
+    if (cur.has(b.dataset.side)) cur.delete(b.dataset.side); else cur.add(b.dataset.side);
+    patch({ info_sides: SIDES.filter(x => cur.has(x)) });
+  });
   let ft; $('#footerText').addEventListener('input', e => { clearTimeout(ft); ft = setTimeout(() => patch({ footer_text: e.target.value }), 350); });
   $('#bReset').onclick = async () => apply(await call('reset_position'));
   $('#bUndo').onclick = undo; $('#bRedo').onclick = redo;
@@ -324,8 +355,26 @@ function syncUI() {
   $$('.seg[data-seg]').forEach(seg => $$('button', seg).forEach(b => b.setAttribute('aria-pressed', String(s[seg.dataset.seg] === b.dataset.v))));
   $$('input[data-sw]').forEach(i => { i.checked = !!s[i.dataset.sw]; });
   const noOverlap = s.overlap < 0.01;                     // edge to edge: there is nothing to mark
-  const tk = $('input[data-sw="overlap_guides"]'); tk.disabled = noOverlap; tk.closest('.switch').style.opacity = noOverlap ? .5 : 1;
+  const sides = s.info_sides || SIDES, mmPt = PT.mm;
+  const avail = (name, ok, why) => {                      // grey out a switch that cannot show anything with the current edges / margin
+    const el = $(`input[data-sw="${name}"]`), row = el.closest('.switch');
+    el.disabled = !ok; row.style.opacity = ok ? 1 : .5; row.title = ok ? '' : why;
+  };
+  const footOK = sides.includes('bottom') && s.margin >= 5 * mmPt - 0.01;
+  avail('overlap_guides', !noOverlap && s.margin >= 3 * mmPt - 0.01 && sides.some(x => x !== 'top'), t('ticksNeedRoom'));
+  avail('footer', footOK, t('footerNeedsBottom'));
+  avail('scale_bar', footOK, t('footerNeedsBottom'));
   $('#overlapHint').textContent = t(noOverlap ? 'overlapHint0' : 'overlapHintN');
+  // sheet edges: which edges carry information, margin presets, live printable area, notes
+  $$('#edges button[data-side]').forEach(b => b.setAttribute('aria-pressed', String(sides.includes(b.dataset.side))));
+  $$('#marginSeg button').forEach(b => b.setAttribute('aria-pressed', String(Math.abs(s.margin - (+b.dataset.mm) * mmPt) < 0.05)));
+  $('#edgeArea').textContent = j ? `${fmtLen(j.frame[0])} × ${fmtLen(j.frame[1])} ${u}` : '—';
+  const notes = [];
+  if (j && Math.min(...j.insets) < 3.5 * mmPt) notes.push(['warn', 'alert', 'edgeBare']);
+  if (!sides.length) notes.push(['info', 'info', 'noEdges']);
+  const en = $('#edgeNote'); en.hidden = !notes.length;
+  en.innerHTML = notes.map(([k, ic, key]) =>
+    `<div class="note ${k}"><svg class="ic sm" style="margin-top:2px"><use href="#i-${ic}"/></svg><div>${t(key)}</div></div>`).join('');
   if ($('#preset').dataset.unit !== u) { $('#preset').dataset.unit = u; buildSelects(); }
   $('#preset').value = s.poster_preset; $('#paper').value = s.paper;
   const custom = s.poster_preset === 'Custom';

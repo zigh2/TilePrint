@@ -54,6 +54,49 @@ class ParityTest {
         }
     }
 
+    private fun sidesOf(s: String): List<String> = if (s == "-") emptyList() else s.split(",")
+
+    @Test fun edgeLayoutsInsetsAndHostMatch() {
+        assertTrue(kind("sides").size >= 20)
+        for (r in kind("sides")) {
+            val v = r.subList(1, 8).map { it.toDouble() }
+            val sides = sidesOf(r[8])
+            val lay = buildLayout(v[0], v[1], v[2], v[3], v[4], v[5], v[6], sides = sides)
+            assertEquals("rows ${r.subList(1, 9)}", r[9].toInt(), lay.rows); assertEquals("cols", r[10].toInt(), lay.cols)
+            nearArr(arr(r[11]), lay.xs, "xs"); nearArr(arr(r[12]), lay.ys, "ys")
+            nearArr(arr(r[13]), lay.ws, "ws"); nearArr(arr(r[14]), lay.hs, "hs")
+            nearArr(arr(r[15]), lay.insets.toList(), "insets")
+            assertEquals("host", r[16], lay.host ?: "-")
+            assertEquals("orient ${r.subList(1, 9)}", r[17] == "1", bestOrientation(v[0], v[1], v[2], v[3], v[4], v[5], v[6], sides))
+        }
+    }
+
+    @Test fun jobsWithEdgesMatch() {
+        assertTrue(kind("jobsides").size >= 4)
+        for (r in kind("jobsides")) {
+            val s = Settings(posterPreset = r[1], paper = r[2], margin = r[3].toDouble(), infoSides = sidesOf(r[4]),
+                skipBlank = false, smartCut = false)
+            val job = buildJob(SourceInfo("x.pdf", 595.2756, 841.8898, 1, 3000, 2000), s) { _, _, _ -> error("no raster expected") }
+            near(r[5].toDouble(), job.paperW, "paperW"); near(r[6].toDouble(), job.paperH, "paperH")
+            assertEquals(r[7].toInt(), job.layout.rows); assertEquals(r[8].toInt(), job.layout.cols)
+        }
+    }
+
+    @Test fun edgeInsetsAreZeroWhereNothingIsReserved() {
+        val mm = Paper.PT_PER_MM
+        fun same(exp: DoubleArray, act: DoubleArray) = org.junit.Assert.assertArrayEquals(exp, act, 1e-9)
+        same(doubleArrayOf(10 * mm, 10 * mm, 10 * mm, 19 * mm), edgeInsets(10 * mm, 9 * mm))      // classic: all four edges
+        same(doubleArrayOf(0.0, 0.0, 0.0, 19 * mm), edgeInsets(10 * mm, 9 * mm, listOf("top")))
+        same(doubleArrayOf(0.0, 0.0, 0.0, 9 * mm), edgeInsets(0.0, 9 * mm, listOf("top")))
+        same(doubleArrayOf(0.0, 0.0, 0.0, 0.0), edgeInsets(10 * mm, 9 * mm, emptyList()))
+        assertEquals("bottom", hostSide(listOf("left", "bottom", "right")))
+        assertEquals("left", hostSide(listOf("right", "left")))
+        assertTrue(hostSide(emptyList()) == null)
+        assertEquals(listOf("top", "left"), normalizeSides(listOf("left", "x", "top")))
+        val lay = buildLayout(594 * mm, 841 * mm, 210 * mm, 297 * mm, 0.0, 9 * mm, 0.0, sides = listOf("top"))
+        assertEquals(210 * mm, lay.frameW, 1e-9); assertEquals(288 * mm, lay.frameH, 1e-9)
+    }
+
     @Test fun plansLabelsAndNeighboursMatch() {
         assertTrue(kind("plan").size > 20)
         for (r in kind("plan")) {

@@ -9,9 +9,91 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read          # the release job below asks for write itself
+
 jobs:
+  hygiene:
+    name: Repository hygiene
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Required files, versions, secrets, placeholders and Markdown links
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, re, subprocess, sys
+
+          files = subprocess.check_output(["git", "ls-files"], text=True).splitlines()
+          problems = []
+
+          required = [
+              "README.md", "LICENSE", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "CODE_OF_CONDUCT.md",
+              "VERSION", "pyproject.toml", "incoming/README.md",
+          ]
+          for f in required:
+              if f not in files:
+                  problems.append(f"missing required file: {f}")
+
+          # One version everywhere: VERSION, pyproject.toml and the package must agree, and CHANGELOG.md must describe it.
+          if "VERSION" in files:
+              lines = pathlib.Path("VERSION").read_text(encoding="utf-8").strip().splitlines()
+              version = lines[0].strip() if lines else ""
+              if not re.fullmatch(r"[0-9]+(\.[0-9]+)+", version):
+                  problems.append(f"VERSION must look like 1.2.3 (got '{version}')")
+              else:
+                  def first(path, pattern):
+                      p = pathlib.Path(path)
+                      m = re.search(pattern, p.read_text(encoding="utf-8"), re.M) if p.exists() else None
+                      return m.group(1) if m else None
+                  for path, pattern in (("pyproject.toml", r'^version = "([^"]+)"'),
+                                        ("src/tileprint/__init__.py", r'^__version__ = "([^"]+)"')):
+                      found = first(path, pattern)
+                      if found != version:
+                          problems.append(f"{path} says version '{found}' but VERSION is '{version}'")
+                  if "CHANGELOG.md" in files:
+                      heading = re.compile(r"^## \[?" + re.escape(version) + r"\]?( |$)", re.M)
+                      if not heading.search(pathlib.Path("CHANGELOG.md").read_text(encoding="utf-8")):
+                          problems.append(f"CHANGELOG.md has no section '## [{version}]' (it is used as the release notes)")
+
+          secret = re.compile(r"(\.(jks|keystore|p12|pfx)$)|((^|/)(keystore\.properties|local\.properties|\.env)$)")
+          for f in files:
+              if secret.search(f):
+                  problems.append(f"signing or secret file is tracked: {f}")
+
+          placeholder = re.compile(r"github\.com/(OWNER|YOUR[-_ ]?(NAME|USER(NAME)?))/|<you>", re.I)
+          for f in files:
+              if f.endswith((".md", ".yml", ".yaml", ".toml")) and not f.startswith(".github/workflows/"):
+                  if placeholder.search(pathlib.Path(f).read_text(encoding="utf-8", errors="replace")):
+                      problems.append(f"placeholder owner or link left in {f}")
+
+          link = re.compile(r"\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+          for f in files:
+              if not f.endswith(".md"):
+                  continue
+              text = re.sub(r"```.*?```", "", pathlib.Path(f).read_text(encoding="utf-8", errors="replace"), flags=re.S)
+              for target in link.findall(text):
+                  if re.match(r"^[a-z][a-z0-9+.-]*:", target, re.I) or target.startswith("#"):
+                      continue
+                  path = target.split("#")[0].split("?")[0]
+                  if not path:
+                      continue
+                  base = pathlib.Path(f).parent
+                  resolved = os.path.normpath(path.lstrip("/") if path.startswith("/") else base / path)
+                  if not os.path.exists(resolved):
+                      problems.append(f"{f}: broken relative link -> {target}")
+
+          if problems:
+              print("Repository hygiene check failed:")
+              for p in problems:
+                  print(" -", p)
+              sys.exit(1)
+          print(f"Repository hygiene OK ({len(files)} tracked files checked)")
+          PY
+
   test:
     runs-on: ubuntu-22.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -29,6 +111,7 @@ jobs:
           - { os: macos-latest,   name: macos,   sep: ":" }
           - { os: ubuntu-22.04,   name: linux,   sep: ":" }
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -143,6 +226,7 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: package
     runs-on: ubuntu-22.04
+    timeout-minutes: 15
     permissions: { contents: write }
     steps:
       - uses: actions/download-artifact@v7

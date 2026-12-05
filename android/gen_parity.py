@@ -34,6 +34,20 @@ for c in cases:
             sk = ",".join(f"{a}.{b}" for a, b in sorted(skip)) or "-"
             out.append(f"plan|{r(pw)}|{r(ph)}|{r(aw)}|{r(ah)}|{r(m)}|{r(h)}|{r(o)}|{numbering}|{sk}|{len(plan)}|{sig}")
 
+# --- info edges: per-edge insets, host edge, layouts and orientation with a chosen set of edges
+side_sets = [list(L.SIDES), ["top"], [], ["right"], ["left", "bottom"], ["top", "bottom"], ["left", "right"], ["bottom"]]
+side_cases = [(841, 1189, 210, 297, 10, 9, 0), (594, 841, 297, 420, 0, 9, 0), (420, 594, 210, 297, 4, 9, 10),
+              (1000, 500, 210, 297, 20, 9, 0), (3000, 1200, 216, 279, 0, 7, 5), (841, 1189, 148, 210, 5, 6, 8)]
+for c in side_cases:
+    pw, ph, aw, ah, m, h, o = [v * MM for v in c]
+    for sides in side_sets:
+        try:
+            lay = L.build_layout(pw, ph, aw, ah, m, h, o, sides=sides)
+        except ValueError:
+            continue
+        sd = ",".join(sides) or "-"
+        out.append(f"sides|{r(pw)}|{r(ph)}|{r(aw)}|{r(ah)}|{r(m)}|{r(h)}|{r(o)}|{sd}|{lay.rows}|{lay.cols}|{csv(lay.xs)}|{csv(lay.ys)}|{csv(lay.ws)}|{csv(lay.hs)}|{csv(lay.insets)}|{lay.host or '-'}|{int(L.best_orientation(pw, ph, aw, ah, m, h, o, sides))}")
+
 for (sw, sh, pw, ph, mode, ox, oy) in [(595.3, 841.9, 2383.9, 3370.4, "fit", 0, 0), (595.3, 841.9, 2383.9, 3370.4, "fill", 10, -20),
                                        (800, 400, 1000, 1000, "stretch", 5, 5), (300, 600, 1000, 500, "fit", 0, 0), (300, 600, 1000, 500, "fill", 0, 0)]:
     p = L.place_content(sw, sh, pw, ph, mode, (ox, oy))
@@ -67,6 +81,11 @@ for preset, orient, paper, porient in [("A0", "auto", "A4", "auto"), ("A2", "lan
     s = PR.Settings(poster_preset=preset, poster_orient=orient, paper=paper, paper_orient=porient, skip_blank=False, smart_cut=False)
     job = PR.build_job(Src(), s)
     out.append(f"job|{preset}|{orient}|{paper}|{porient}|{r(job.poster_w)}|{r(job.poster_h)}|{r(job.paper_w)}|{r(job.paper_h)}|{job.layout.rows}|{job.layout.cols}|{r(job.dpi)}")
+
+for preset, paper, margin_mm, sides in [("A1", "A4", 0, ["top"]), ("A2", "A4", 10, ["top"]), ("A0", "Letter", 4, ["left", "bottom"]), ("A1", "A3", 0, [])]:
+    s = PR.Settings(poster_preset=preset, paper=paper, paper_orient="auto", margin=margin_mm * MM, info_sides=sides, skip_blank=False, smart_cut=False)
+    job = PR.build_job(Src(), s)
+    out.append(f"jobsides|{preset}|{paper}|{r(margin_mm * MM)}|{','.join(sides) or '-'}|{r(job.paper_w)}|{r(job.paper_h)}|{job.layout.rows}|{job.layout.cols}")
 
 
 # --- rotated sources: the Kotlin exporter resets /Rotate and rotates itself; compare with qpdf's own handling

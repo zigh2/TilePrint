@@ -27,8 +27,9 @@ class Settings:
     offset: list = field(default_factory=lambda: [0.0, 0.0])   # drag offset, poster points
     paper: str = field(default_factory=default_paper_name)
     paper_orient: str = "auto"                # auto | portrait | landscape
-    margin: float = 10 * PT_PER_MM
-    header: float = 9 * PT_PER_MM
+    margin: float = 10 * PT_PER_MM            # blank strip on every info edge (0 = none)
+    header: float = 9 * PT_PER_MM             # arrow / page-number band, on the edge that hosts it
+    info_sides: list = field(default_factory=lambda: list(L.SIDES))   # edges that may carry information
     overlap: float = 0.0                      # 0 = cut on the frame and glue edge to edge (nothing repeated)
     numbering: str = "seq"                    # seq | rc
     crop_marks: bool = True
@@ -49,7 +50,9 @@ class Settings:
     @classmethod
     def from_dict(cls, d: dict) -> "Settings":
         names = {f.name for f in fields(cls)}
-        return cls(**{k: v for k, v in d.items() if k in names})
+        s = cls(**{k: v for k, v in d.items() if k in names})
+        s.info_sides = list(L.normalize_sides(s.info_sides if isinstance(s.info_sides, (list, tuple)) else None))
+        return s
 
 
 def save_project(path: str, settings: Settings, source_path: Optional[str]) -> None:
@@ -98,7 +101,7 @@ def paper_dimensions(s: Settings, poster_w: float, poster_h: float) -> tuple[flo
         return max(w, h), min(w, h)
     if s.paper_orient == "portrait":
         return min(w, h), max(w, h)
-    land = L.best_orientation(poster_w, poster_h, w, h, s.margin, s.header, s.overlap)
+    land = L.best_orientation(poster_w, poster_h, w, h, s.margin, s.header, s.overlap, s.info_sides)
     return (max(w, h), min(w, h)) if land else (min(w, h), max(w, h))
 
 
@@ -135,7 +138,8 @@ def build_job(src: S.Source, s: Settings, cache: Optional[RasterCache] = None) -
     if s.smart_cut and raster is not None:
         ink_x, ink_y = S.ink_profiles(raster)
     lay = L.build_layout(pw, ph, paper_w, paper_h, s.margin, s.header, s.overlap,
-                         ink_x, ink_y, res, smart_slack=(15 * PT_PER_MM if s.overlap <= 1e-6 else min(s.overlap * 1.5, 15 * PT_PER_MM)) if s.smart_cut else 0.0)
+                         ink_x, ink_y, res, smart_slack=(15 * PT_PER_MM if s.overlap <= 1e-6 else min(s.overlap * 1.5, 15 * PT_PER_MM)) if s.smart_cut else 0.0,
+                         sides=s.info_sides)
     skip = S.blank_tiles(raster, lay, res) if (s.skip_blank and raster is not None) else set()
     if len(skip) >= lay.rows * lay.cols:      # never produce an empty document
         skip = set()

@@ -131,6 +131,18 @@
         <div class="body">
           <div class="row"><span class="l" data-i18n="paper"></span><select id="paper"></select></div>
           <div class="row"><span class="l" data-i18n="orientation"></span><div class="seg" data-seg="paper_orient"></div></div>
+          <div class="row"><span class="l" data-i18n="edges"></span>
+            <div class="edges" id="edges" dir="ltr">
+              <button type="button" data-side="top" aria-pressed="true"><span data-i18n="edgeTop"></span></button>
+              <button type="button" data-side="right" aria-pressed="true"><span data-i18n="edgeRight"></span></button>
+              <button type="button" data-side="bottom" aria-pressed="true"><span data-i18n="edgeBottom"></span></button>
+              <button type="button" data-side="left" aria-pressed="true"><span data-i18n="edgeLeft"></span></button>
+              <div class="mid"><span data-i18n="printableArea"></span><b id="edgeArea"></b></div>
+            </div>
+            <div class="hint" data-i18n="edgesD"></div>
+          </div>
+          <div class="row"><span class="l" data-i18n="marginSize"></span><div class="seg" id="marginSeg"></div></div>
+          <div id="edgeNote" hidden></div>
           <div class="row three">
             <div class="row"><span class="l" data-i18n="margin"></span><div class="num" data-num="margin" data-min="0"></div></div>
             <div class="row"><span class="l" data-i18n="header"></span><div class="num" data-num="header" data-min="0"></div></div>

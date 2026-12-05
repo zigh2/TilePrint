@@ -22,6 +22,7 @@ import pypdfium2 as pdfium
 
 from . import __version__
 from . import exporter as X
+from . import layout as L
 from . import paper as P
 from . import source as S
 from .project import (PROJECT_EXT, Job, RasterCache, Settings, build_job, load_project,
@@ -155,6 +156,7 @@ class Api:
                 "placement": {"x": pl.x, "y": pl.y, "w": pl.width, "h": pl.height, "sx": pl.sx, "sy": pl.sy},
                 "rows": lay.rows, "cols": lay.cols, "printed": len(plan), "total": lay.rows * lay.cols,
                 "frame": [lay.frame_w, lay.frame_h], "xs": lay.xs, "ys": lay.ys, "ws": lay.ws, "hs": lay.hs,
+                "insets": list(lay.insets), "sides": list(lay.sides), "host": lay.host,
                 "overlap": lay.overlap, "tiles": tiles, "dpi": job.dpi, "scale": job.scale,
                 "uniform_scale": abs(pl.sx - pl.sy) < 1e-6,
                 "too_big_for_single_page": max(job.poster_w, job.poster_h) > X.MAX_PDF_PAGE_PT,
@@ -247,6 +249,9 @@ class Api:
                 elif k == "paper":
                     if v in P.PAPER_SIZES_PT:
                         clean[k] = v
+                elif k == "info_sides":
+                    if isinstance(v, (list, tuple)):
+                        clean[k] = list(L.normalize_sides([x for x in v if isinstance(x, str)]))
             # entering "Custom": start from the current poster size
             if clean.get("poster_preset") == "Custom" and s.poster_preset != "Custom" and self._job:
                 s.poster_w, s.poster_h = self._job.poster_w, self._job.poster_h

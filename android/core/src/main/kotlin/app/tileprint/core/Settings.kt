@@ -18,6 +18,7 @@ data class Settings(
     val paperOrient: Orient = Orient.AUTO,
     val margin: Double = 10 * Paper.PT_PER_MM,
     val header: Double = 9 * Paper.PT_PER_MM,
+    val infoSides: List<String> = SIDES,             // edges that may carry information (top, right, bottom, left)
     val overlap: Double = 0.0,                       // 0 = cut on the frame and glue edge to edge
     val numbering: String = "seq",                   // seq | rc
     val cropMarks: Boolean = true,
@@ -60,7 +61,7 @@ fun paperDimensions(s: Settings, posterW: Double, posterH: Double): Pair<Double,
         Settings.Orient.LANDSCAPE -> max(w, h) to min(w, h)
         Settings.Orient.PORTRAIT -> min(w, h) to max(w, h)
         Settings.Orient.AUTO ->
-            if (bestOrientation(posterW, posterH, w, h, s.margin, s.header, s.overlap)) max(w, h) to min(w, h)
+            if (bestOrientation(posterW, posterH, w, h, s.margin, s.header, s.overlap, s.infoSides)) max(w, h) to min(w, h)
             else min(w, h) to max(w, h)
     }
 }
@@ -79,7 +80,7 @@ fun buildJob(src: SourceInfo, s: Settings, raster: (Placement, Double, Double) -
     var inkY: DoubleArray? = null
     if (s.smartCut && r != null) Raster.inkProfiles(r).let { inkX = it.first; inkY = it.second }
     val slack = if (!s.smartCut) 0.0 else if (s.overlap <= 1e-6) 15 * Paper.PT_PER_MM else min(s.overlap * 1.5, 15 * Paper.PT_PER_MM)
-    val lay = buildLayout(pw, ph, paperW, paperH, s.margin, s.header, s.overlap, inkX, inkY, r?.res ?: 1.0, slack)
+    val lay = buildLayout(pw, ph, paperW, paperH, s.margin, s.header, s.overlap, inkX, inkY, r?.res ?: 1.0, slack, s.infoSides)
     var skip: Set<Pair<Int, Int>> = if (s.skipBlank && r != null) Raster.blankTiles(r, lay) else emptySet()
     if (skip.size >= lay.rows * lay.cols) skip = emptySet()      // never produce an empty document
     val dpi = src.pixelW?.let { effectiveDpi(it.toDouble(), pl.width) }

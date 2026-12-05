@@ -1,0 +1,14 @@
+name: Feature request
+description: An idea that would make TilePrint more useful
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like TilePrint to do?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why is it useful? What do you do today instead?

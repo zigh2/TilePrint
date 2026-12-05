@@ -1,0 +1,29 @@
+# Keeps dependencies and the actions used by the workflows current. One grouped pull request per
+# ecosystem per month, so the repository is not flooded with single-package updates.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule: { interval: "monthly" }
+    groups:
+      actions: { patterns: ["*"] }
+
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule: { interval: "monthly" }
+    groups:
+      python: { patterns: ["*"] }
+
+  - package-ecosystem: "gradle"
+    directory: "/android"
+    schedule: { interval: "monthly" }
+    groups:
+      android: { patterns: ["*"] }
+    # AGP, Kotlin and the Compose BOM move together with compileSdk and Gradle (a newer Compose BOM already needs AGP 9.1+ and
+    # compileSdk 37). Those jumps are planned by hand and tested with a real build, so Dependabot does not propose them.
+    ignore:
+      - dependency-name: "androidx.compose:compose-bom"
+      - dependency-name: "com.android.application"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "org.jetbrains.kotlin.*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]

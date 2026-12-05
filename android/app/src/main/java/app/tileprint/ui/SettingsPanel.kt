@@ -43,6 +43,7 @@ fun SettingsPanel(state: UiState, vm: EditorViewModel, onChangeFile: () -> Unit,
     val src = state.source
     val job = state.job
     val unitLabel = unitName(unit)
+    val footerOk = "bottom" in s.infoSides && s.margin >= 5 * Paper.PT_PER_MM - 0.01      // the footer lives in the bottom margin
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // ---- source
@@ -147,9 +148,34 @@ fun SettingsPanel(state: UiState, vm: EditorViewModel, onChangeFile: () -> Unit,
                 { n -> vm.update { it.copy(paper = n) } })
             FieldLabel(stringResource(R.string.orientation))
             Segmented(orientOptions(), s.paperOrient, { o -> vm.update { it.copy(paperOrient = o) } })
+            FieldLabel(stringResource(R.string.edges))
+            EdgePicker(
+                listOf("top" to stringResource(R.string.edge_top), "right" to stringResource(R.string.edge_right),
+                    "bottom" to stringResource(R.string.edge_bottom), "left" to stringResource(R.string.edge_left)),
+                s.infoSides, { sel -> vm.update { it.copy(infoSides = sel) } })
+            Text(stringResource(R.string.edges_d), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (job != null) {
+                val lay = job.layout
+                Text(stringResource(R.string.printable_area, fmt(unit.fromPt(lay.frameW)), fmt(unit.fromPt(lay.frameH)), unitLabel),
+                    fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                if (lay.insets.min() < 3.5 * Paper.PT_PER_MM) {
+                    Text(stringResource(R.string.edge_bare), fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                }
+            }
+            if (s.infoSides.isEmpty())
+                Text(stringResource(R.string.no_edges), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FieldLabel(stringResource(R.string.margin_size))
+            Segmented(
+                listOf(
+                    0.0 to stringResource(R.string.margin_none),
+                    4 * Paper.PT_PER_MM to stringResource(R.string.margin_narrow),
+                    10 * Paper.PT_PER_MM to stringResource(R.string.margin_standard),
+                    20 * Paper.PT_PER_MM to stringResource(R.string.margin_wide),
+                ),
+                s.margin, { v -> vm.update { it.copy(margin = v) } })
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 NumberField(stringResource(R.string.margin), s.margin, unitLabel, unit::fromPt, unit::toPt,
-                    { v -> vm.update { it.copy(margin = v) } }, Modifier.weight(1f))
+                    { v -> vm.update { it.copy(margin = v) } }, Modifier.weight(1f), allowZero = true)
                 NumberField(stringResource(R.string.arrow_band), s.header, unitLabel, unit::fromPt, unit::toPt,
                     { v -> vm.update { it.copy(header = v) } }, Modifier.weight(1f))
             }
@@ -167,9 +193,10 @@ fun SettingsPanel(state: UiState, vm: EditorViewModel, onChangeFile: () -> Unit,
             SwitchRow(stringResource(R.string.smart_cut), stringResource(R.string.smart_cut_d), s.smartCut) { v -> vm.update { it.copy(smartCut = v) } }
             SwitchRow(stringResource(R.string.skip_blank), stringResource(R.string.skip_blank_d), s.skipBlank) { v -> vm.update { it.copy(skipBlank = v) } }
             SwitchRow(stringResource(R.string.crop_marks), stringResource(R.string.crop_marks_d), s.cropMarks) { v -> vm.update { it.copy(cropMarks = v) } }
-            SwitchRow(stringResource(R.string.overlap_ticks), stringResource(R.string.overlap_ticks_d), s.overlapTicks, enabled = s.overlap >= 0.01) { v -> vm.update { it.copy(overlapTicks = v) } }
-            SwitchRow(stringResource(R.string.footer), stringResource(R.string.footer_d), s.footer) { v -> vm.update { it.copy(footer = v) } }
-            SwitchRow(stringResource(R.string.scale_ruler), stringResource(R.string.scale_ruler_d), s.scaleBar) { v -> vm.update { it.copy(scaleBar = v) } }
+            SwitchRow(stringResource(R.string.overlap_ticks), stringResource(R.string.overlap_ticks_d), s.overlapTicks,
+                enabled = s.overlap >= 0.01 && s.margin >= 3 * Paper.PT_PER_MM - 0.01 && s.infoSides.any { it != "top" }) { v -> vm.update { it.copy(overlapTicks = v) } }
+            SwitchRow(stringResource(R.string.footer), stringResource(R.string.footer_d), s.footer, enabled = footerOk) { v -> vm.update { it.copy(footer = v) } }
+            SwitchRow(stringResource(R.string.scale_ruler), stringResource(R.string.scale_ruler_d), s.scaleBar, enabled = footerOk) { v -> vm.update { it.copy(scaleBar = v) } }
             SwitchRow(stringResource(R.string.blank_backs), stringResource(R.string.blank_backs_d), s.blankBacks) { v -> vm.update { it.copy(blankBacks = v) } }
             FooterNameField(s.footerText) { t -> vm.update { it.copy(footerText = t) } }
         }

@@ -22,6 +22,7 @@ permissions:
 jobs:
   prepare:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     outputs:
       found: ${{ steps.zip.outputs.found }}
       version: ${{ steps.replace.outputs.version }}
@@ -126,6 +127,7 @@ jobs:
     needs: prepare
     if: needs.prepare.outputs.found == 'true'
     runs-on: ubuntu-22.04
+    timeout-minutes: 20
     steps:
       - uses: actions/download-artifact@v7
         with:
@@ -148,6 +150,7 @@ jobs:
           - { os: macos-latest,   name: macos,   sep: ":" }
           - { os: ubuntu-22.04,   name: linux,   sep: ":" }
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     env:
       V: ${{ needs.prepare.outputs.version }}
     steps:
@@ -269,6 +272,7 @@ jobs:
     needs: prepare
     if: needs.prepare.outputs.found == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     continue-on-error: true        # an Android problem must never block the desktop release
     steps:
       - uses: actions/download-artifact@v7
@@ -322,6 +326,7 @@ jobs:
     needs: [prepare, package, android]
     if: ${{ !cancelled() && needs.package.result == 'success' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       V: ${{ needs.prepare.outputs.version }}
       GH_TOKEN: ${{ github.token }}

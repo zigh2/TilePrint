@@ -12,6 +12,7 @@ Windows · macOS · Linux · **Android** (native app in `android/`) — English 
 | Final size | ISO A0–A8, B0–B8, US/ARCH presets, or custom width × height in mm / cm / in with a keep-proportions lock |
 | Placement | Fit / Fill / Stretch; drag the content on the canvas |
 | Tiling | **Edge to edge by default**: cut each sheet on its thin frame line and glue the sheets side by side, nothing repeated (overlap 0; set an overlap if you prefer to overlap and glue). Printer margin, automatic portrait/landscape (fewest sheets), **smart cut** (moves the cut line onto empty space, still edge to edge), **skip blank sheets**. The last sheet's frame stops at the poster edge, so the glued poster has exactly the poster size |
+| Info edges & margins | Choose **which sheet edges may carry information** (arrows, page number, marks, footer): top, right, bottom, left. An edge that is not selected keeps **no margin**, so the printable area reaches the paper edge there and fewer sheets are needed (for example *top only*: an A4 sheet prints 210 × 278 mm instead of 190 × 268 mm). The arrow band sits on the first selected edge (top, then bottom, left, right; rotated on the sides). **Margin size** presets: None · Narrow 4 mm · Standard 10 mm · Wide 20 mm, or any value (0 = no margins at all). Most printers cannot print within about 3–5 mm of the paper edge, so no-margin sides need a borderless-capable printer; the app warns about this |
 | Sheet furniture | Thin frame, neighbour arrows ◄ ► ▲ ▼ with page numbers (omitted where there is no neighbour), 1·2·3 or A1·B2 numbering, crop marks, overlap ticks in the margin (nothing inside the frame), footer (name · page · date · scale), real-size ruler (5 cm / 2 in) |
 | Preview | Poster with the tile grid and numbers, overlap strips, skipped sheets hatched; wheel zoom with **crisp vector re-rendering**, pan, scale bar; double-click a sheet for the exact printed page |
 | Output | Tiled PDF and a single full-size PDF (plotters / print shops); "duplex printer" option adds blank backs |
@@ -44,16 +45,25 @@ python -m tileprint --selftest        # engine check; add --ui to include the we
 Spreadsheets need [LibreOffice](https://www.libreoffice.org/download) installed (auto-detected). Workbooks with charts or images are converted untouched so nothing is lost.
 On Linux, for a native window install GTK bindings (`python3-gi`, `gir1.2-webkit2-4.1`) — otherwise it opens in your browser.
 
-## Releases — the `incoming/` drop folder
+## Releases
 
-Update the whole project from GitHub without touching git locally:
+The version lives in the [`VERSION`](VERSION) file. `pyproject.toml` and `src/tileprint/__init__.py` must say the same (CI checks it); the
+Android app reads `VERSION` itself. Every release has files named with the version: `TilePrint-vX.Y.Z-windows-portable.zip` (and a smaller
+`.7z`), `…-macos.dmg`, `…-linux-x86_64.AppImage`, `…-android.apk`, `…-source.zip` and `SHA256SUMS.txt`. The release notes are the matching
+section of `CHANGELOG.md`.
 
-1. Put a project `.zip` (for example `tileprint-0.3.0.zip`) into `incoming/` and push to `main`.
-2. **Incoming → Build → Release** (`.github/workflows/incoming.yml`) replaces the whole project with the zip contents (`incoming/` and `.github/workflows/` are kept).
-3. It runs the tests and builds on Windows, macOS and Linux with PyInstaller, then runs `TilePrint --selftest` on each **built** app.
-4. Only if everything succeeded it commits the new state, deletes the zip, and publishes a GitHub Release `vX.Y.Z` with `TilePrint-vX.Y.Z-windows-portable.zip` (and a smaller `.7z`), `…-macos.dmg`, `…-linux-x86_64.AppImage`, the source zip and `SHA256SUMS.txt`.
+Three ways to publish a version (details in [incoming/README.md](incoming/README.md)):
 
-The version comes from the `VERSION` file in the zip (fallback: the number in its name); if the tag exists the last number is bumped, and the version is written to `pyproject.toml` and `src/tileprint/__init__.py`. If a build fails nothing is committed and the zip stays in `incoming/`. `build.yml` runs tests/builds on normal pushes and PRs.
+1. **Sync (normal way).** New project files reach `main` with a new `VERSION`, for example synced with GitHub Zip Sync.
+   **Release on VERSION change** (`.github/workflows/release-on-version.yml`) runs the tests, builds on Windows, macOS and Linux with
+   PyInstaller (running `TilePrint --selftest` on each **built** app), builds the Android APK and publishes the GitHub Release `vX.Y.Z`.
+   If that version already has a release nothing happens.
+2. **By hand.** *Actions → Release on VERSION change → Run workflow* releases the version found in `VERSION`; tick *force* to replace the
+   files of a release that already exists.
+3. **Zip drop.** Put a project `.zip` into `incoming/` and push to `main`: **Incoming → Build → Release** (`.github/workflows/incoming.yml`)
+   replaces the whole project with the zip contents, builds and publishes, as before.
+
+`build.yml` runs the tests and the desktop builds on normal pushes and PRs, plus a repository hygiene check.
 
 * **macOS:** not code-signed (needs a paid Apple Developer account): first launch via right-click → Open.
 * **Windows:** SmartScreen may warn for an unsigned executable. Needs the WebView2 runtime (included in Windows 11 and current Windows 10).

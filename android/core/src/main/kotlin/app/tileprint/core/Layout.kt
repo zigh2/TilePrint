@@ -105,13 +105,55 @@ fun axisStarts(total: Double, frame: Double, overlap: Double, profile: DoubleArr
     return starts
 }
 
+/** Canonical edge order (clockwise from the top) and the edge that hosts the arrow band, by priority. */
+val SIDES: List<String> = listOf("top", "right", "bottom", "left")
+val HOST_PRIORITY: List<String> = listOf("top", "bottom", "left", "right")
+
+/** Canonical list of the info edges. null -> all four (the classic layout). */
+fun normalizeSides(sides: Collection<String>?): List<String> =
+    if (sides == null) SIDES else SIDES.filter { it in sides }
+
+/** The edge that carries the arrow band (page number + neighbour arrows), or null without info edges. */
+fun hostSide(sides: Collection<String>?): String? {
+    val have = normalizeSides(sides)
+    return HOST_PRIORITY.firstOrNull { it in have }
+}
+
+/**
+ * (left, bottom, right, top) between the paper edge and the printable frame, page space.
+ * An info edge reserves [margin]; the edge hosting the arrow band reserves [header] more;
+ * an edge that is not an info edge reserves nothing.
+ */
+fun edgeInsets(margin: Double, header: Double, sides: Collection<String>? = null): DoubleArray {
+    val have = normalizeSides(sides)
+    val host = hostSide(sides)
+    fun inset(side: String) = if (side !in have) 0.0 else margin + (if (side == host) header else 0.0)
+    return doubleArrayOf(inset("left"), inset("bottom"), inset("right"), inset("top"))
+}
+
+/** (width, height) of the printable frame. Same arithmetic order as the classic layout (margins first, then the band). */
+fun frameSize(paperW: Double, paperH: Double, margin: Double, header: Double, sides: Collection<String>? = null): DoubleArray {
+    val have = normalizeSides(sides)
+    val host = hostSide(sides)
+    val mw = (if ("left" in have) margin else 0.0) + (if ("right" in have) margin else 0.0)
+    val mh = (if ("bottom" in have) margin else 0.0) + (if ("top" in have) margin else 0.0)
+    val bw = if (host == "left" || host == "right") header else 0.0
+    val bh = if (host == "top" || host == "bottom") header else 0.0
+    return doubleArrayOf(paperW - mw - bw, paperH - mh - bh)
+}
+
 class TileLayout(val posterW: Double, val posterH: Double, val paperW: Double, val paperH: Double,
                  val margin: Double, val header: Double, val overlap: Double,
+                 val sides: List<String>,
                  val xs: List<Double>, val ys: List<Double>, val ws: List<Double>, val hs: List<Double>) {
+    /** (left, bottom, right, top) between paper edge and printable frame. */
+    val insets: DoubleArray get() = edgeInsets(margin, header, sides)
+    /** Edge that carries the arrow band, or null. */
+    val host: String? get() = hostSide(sides)
     /** (x0, y0, x1, y1) of the thin frame on the page (page space). */
-    val frame: DoubleArray get() = doubleArrayOf(margin, margin, paperW - margin, paperH - margin - header)
-    val frameW: Double get() = paperW - 2 * margin
-    val frameH: Double get() = paperH - 2 * margin - header
+    val frame: DoubleArray get() = insets.let { doubleArrayOf(it[0], it[1], paperW - it[2], paperH - it[3]) }
+    val frameW: Double get() = frameSize(paperW, paperH, margin, header, sides)[0]
+    val frameH: Double get() = frameSize(paperW, paperH, margin, header, sides)[1]
     val cols: Int get() = xs.size
     val rows: Int get() = ys.size
 
@@ -151,22 +193,27 @@ fun TileLayout.region(t: Tile, cutsX: List<Double> = cutPositions(xs, ws, poster
 fun buildLayout(posterW: Double, posterH: Double, paperW: Double, paperH: Double,
                 margin: Double, header: Double, overlap: Double,
                 inkX: DoubleArray? = null, inkY: DoubleArray? = null,
-                inkRes: Double = 1.0, smartSlack: Double = 0.0): TileLayout {
-    val fw = paperW - 2 * margin
-    val fh = paperH - 2 * margin - header
+                inkRes: Double = 1.0, smartSlack: Double = 0.0,
+                sides: Collection<String>? = null): TileLayout {
+    val norm = normalizeSides(sides)
+    val fs = frameSize(paperW, paperH, margin, header, norm)
+    val fw = fs[0]
+    val fh = fs[1]
     require(fw > overlap + EPS && fh > overlap + EPS) { "margins/header/overlap leave no printable area" }
     val xs = axisStarts(posterW, fw, overlap, inkX, inkRes, smartSlack)
     val ys = axisStarts(posterH, fh, overlap, inkY, inkRes, smartSlack)
-    return TileLayout(posterW, posterH, paperW, paperH, margin, header, overlap, xs, ys,
+    return TileLayout(posterW, posterH, paperW, paperH, margin, header, overlap, norm, xs, ys,
         axisSizes(xs, fw, overlap, posterW), axisSizes(ys, fh, overlap, posterH))
 }
 
 /** True if landscape sheets need fewer pages than portrait (ties -> less waste -> portrait). */
 fun bestOrientation(posterW: Double, posterH: Double, paperW: Double, paperH: Double,
-                    margin: Double, header: Double, overlap: Double): Boolean {
+                    margin: Double, header: Double, overlap: Double,
+                    sides: Collection<String>? = null): Boolean {
     fun count(pw: Double, ph: Double): Pair<Long, Double> {
-        val fw = pw - 2 * margin
-        val fh = ph - 2 * margin - header
+        val fs = frameSize(pw, ph, margin, header, sides)
+        val fw = fs[0]
+        val fh = fs[1]
         if (fw <= overlap + EPS || fh <= overlap + EPS) return 1_000_000_000L to 0.0
         val n = axisStarts(posterW, fw, overlap).size.toLong() * axisStarts(posterH, fh, overlap).size
         return n to (n * fw * fh - posterW * posterH)
