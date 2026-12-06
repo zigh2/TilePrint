@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.5.1]
+
+Maintenance release on top of 0.5.0 (0.5.0 itself never got a release; its changes are listed below). Build and release process only; the app is unchanged.
+
+### Fixed
+- **The Linux AppImage build failed** (in `build.yml`, `incoming.yml` and the new release workflow): the latest `appimagetool` now treats AppStream
+  validation warnings (`cid-desktopapp-is-not-rdns`, `desktop-file-not-found`) as errors. The AppImage step now passes `--no-appstream`, so the
+  metadata file is still shipped but no longer blocks the build.
+
+### Changed
+- In *Release on VERSION change* the three desktop builds no longer cancel each other when one fails (`fail-fast: false`), so one run shows the
+  result of every platform. The release itself is still published only when all three succeeded.
+
 ## [0.5.0]
 
 ### Added
